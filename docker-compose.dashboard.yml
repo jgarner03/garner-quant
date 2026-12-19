@@ -32,9 +32,11 @@ services:
     environment:
       DASHBOARD_API_URL: http://garner-quant-dashboard-api:8000
     # Holds only DASHBOARD_PASSWORD. Without it the dashboard stays locked.
+    # format: raw keeps characters such as $ in the password exactly as written.
     env_file:
       - path: ./.env.dashboard-web
         required: false
+        format: raw
     depends_on:
       garner-quant-dashboard-api:
         condition: service_healthy
