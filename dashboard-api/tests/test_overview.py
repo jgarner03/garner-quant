@@ -130,3 +130,25 @@ def test_blank_tracker_date_fails_closed(tmp_path: Path) -> None:
     result = build_overview(data_root=snapshots, config_root=config)
     assert result.performance_series.availability.availability == "unavailable"
     assert result.performance_series.items == []
+
+
+def test_intraday_tracker_rows_are_reduced_to_daily_closes(tmp_path: Path) -> None:
+    snapshots, config = write_sources(tmp_path)
+    (snapshots / "paper_30_day_tracker.csv").write_text(
+        "date,portfolio_value\n"
+        "2026-01-02 08:00:00,9990\n"
+        "2026-01-02 10:00:00,10050\n"
+        "2026-01-02 15:00:00,10080\n"
+        "2026-01-03 09:00:00,10020\n"
+        "2026-01-03 16:00:00,10100\n",
+        encoding="utf-8",
+    )
+    result = build_overview(data_root=snapshots, config_root=config)
+    items = result.performance_series.items
+    assert [point.equity for point in items] == ["10000", "10080", "10100"]
+    assert [point.as_of_utc for point in items] == [
+        datetime(2026, 1, 2, 9, tzinfo=UTC),
+        datetime(2026, 1, 2, 15, tzinfo=UTC),
+        datetime(2026, 1, 3, 16, tzinfo=UTC),
+    ]
+    assert result.performance_series.availability.availability == "available"

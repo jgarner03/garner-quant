@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -175,7 +175,13 @@ def load_trading_performance(data_root: Path) -> tuple[PerformanceSeries, list[s
         if not observations:
             raise ValueError("no recorded equity observations at or after trading start")
 
-        series = [(trading_start, opening_equity), *[(stamp, equity) for stamp, equity in observations if stamp > trading_start]]
+        # The tracker records many intraday observations per day. Charting every row sends tens of
+        # thousands of points to the browser, so keep only the last recorded value for each UTC day.
+        daily_closes: dict[date, tuple[datetime, Decimal]] = {}
+        for stamp, equity in observations:
+            if stamp > trading_start:
+                daily_closes[stamp.astimezone(UTC).date()] = (stamp, equity)
+        series = [(trading_start, opening_equity), *sorted(daily_closes.values())]
         peak = opening_equity
         previous = opening_equity
         points: list[PerformancePoint] = []
