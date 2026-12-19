@@ -6,19 +6,13 @@ services:
     container_name: garner-quant-dashboard-api
     restart: unless-stopped
     volumes:
-      - ./portfolio_v2.csv:/data/snapshots/portfolio_v2.csv:ro
-      - ./holdings_report.csv:/data/snapshots/holdings_report.csv:ro
-      - ./signal_report_v2.csv:/data/snapshots/signal_report_v2.csv:ro
-      - ./trade_ledger_v1.csv:/data/snapshots/trade_ledger_v1.csv:ro
-      - ./paper_30_day_tracker.csv:/data/snapshots/paper_30_day_tracker.csv:ro
-      - ./data/accounting_reconciliation_report.json:/data/snapshots/accounting_reconciliation_report.json:ro
+      # Directories, not single files: see scripts/publish_dashboard_snapshots.sh.
+      - ./runtime_data/dashboard/snapshots:/data/snapshots:ro
+      - ./runtime_data/dashboard/runtime:/data/runtime:ro
       - ./runtime/live_runtime_config.json:/data/config/live_runtime_config.json:ro
       - ./risk_engine/risk_config.json:/data/config/risk_config.json:ro
       - ./data/continuous_research/morning_reports:/data/research:ro
       - ./data/universes/current_assets.csv:/data/instruments/current_assets.csv:ro
-      - ./data/live_monitor_snapshot.json:/data/snapshots/live_monitor_snapshot.json:ro
-      - ./data/live_runtime_status.json:/data/runtime/live_runtime_status.json:ro
-      - ./data/runtime_decision_trace.json:/data/runtime/runtime_decision_trace.json:ro
       - ./docs/baseline_evidence_manifest.json:/data/audit/baseline_evidence_manifest.json:ro
     healthcheck:
       test: ["CMD-SHELL", "python -c \"from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
@@ -37,11 +31,15 @@ services:
     restart: unless-stopped
     environment:
       DASHBOARD_API_URL: http://garner-quant-dashboard-api:8000
+    # Holds only DASHBOARD_PASSWORD. Without it the dashboard stays locked.
+    env_file:
+      - path: ./.env.dashboard-web
+        required: false
     depends_on:
       garner-quant-dashboard-api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3

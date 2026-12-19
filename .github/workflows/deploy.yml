@@ -554,6 +554,15 @@ jobs:
           run_with_timeout "Load prebuilt dashboard images" "$IMAGE_TRANSFER_TIMEOUT" sh -c "gzip -dc \"$DASHBOARD_IMAGE_ARCHIVE\" | sudo -n docker load"
           rm -f "$DASHBOARD_IMAGE_ARCHIVE" "$DASHBOARD_IMAGE_CHECKSUM"
 
+          echo "Publishing dashboard snapshots and installing the snapshot timer..."
+          run_with_timeout "Publish dashboard snapshots" 2m ./scripts/publish_dashboard_snapshots.sh
+          run_sudo_with_timeout "Install dashboard snapshot units" 30s install -m 0644 deploy/garner-quant-dashboard-snapshots.service deploy/garner-quant-dashboard-snapshots.timer /etc/systemd/system/
+          run_sudo_with_timeout "Reload systemd units" "$SERVICE_TIMEOUT" systemctl daemon-reload
+          run_sudo_with_timeout "Enable dashboard snapshot timer" "$SERVICE_TIMEOUT" systemctl enable --now garner-quant-dashboard-snapshots.timer
+          if [ ! -s .env.dashboard-web ]; then
+            echo "WARNING: .env.dashboard-web is missing or empty; the Next.js dashboard will stay locked (HTTP 503) until DASHBOARD_PASSWORD is set there."
+          fi
+
           run_with_timeout "Validate dashboard Compose configuration" 2m "${COMPOSE[@]}" config -q
 
           run_with_timeout "Start the read-only dashboard API and Next.js frontend" "$COMPOSE_UP_TIMEOUT" "${COMPOSE[@]}" up -d --no-build --force-recreate "$API_SERVICE" "$FRONTEND_SERVICE"
@@ -586,7 +595,12 @@ jobs:
           wait_for_container_health "$FRONTEND_CONTAINER"
 
           echo "Checking the externally served Next.js frontend on port 3000..."
-          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/ >/dev/null
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/healthz >/dev/null
+          unauthenticated_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 http://127.0.0.1:3000/ || true)"
+          case "$unauthenticated_status" in
+            401|503) echo "Next.js dashboard refuses unauthenticated requests (HTTP $unauthenticated_status)." ;;
+            *) echo "Next.js dashboard answered an unauthenticated request with HTTP $unauthenticated_status; expected 401 or 503."; exit 1 ;;
+          esac
 
           start_or_restart_and_check_systemd_service() {
             local service="$1"
