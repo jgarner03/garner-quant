@@ -1,0 +1,8 @@
+[Unit]
+Description=Publish Garner Quant runtime files for the read-only dashboard
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/garner-quant
+ExecStart=/home/ubuntu/garner-quant/scripts/publish_dashboard_snapshots.sh

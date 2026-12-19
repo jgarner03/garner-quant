@@ -219,3 +219,10 @@ For a public VPS, restrict access with firewall rules, a VPN, reverse proxy auth
 - The server must remain online for 24/5 operation.
 - Market data availability depends on the configured data providers.
 - Default deployment is monitor-only. Paper execution must be enabled deliberately in `runtime/live_runtime_config.json` after testing.
+
+## Next.js Dashboard (Port 3000)
+
+The Next.js dashboard and its read-only API run in Docker via `docker-compose.dashboard.yml`.
+
+- **Login:** every page and API route asks for HTTP Basic auth. Any user name works; the password is `DASHBOARD_PASSWORD` from `.env.dashboard-web` in the project directory. That file holds only this one line, is ignored by Git, and is not touched by deployments. Without it the dashboard answers HTTP 503 and shows nothing. `/api/healthz` is the only open route and returns no data.
+- **Live data:** the runtime replaces its output files by renaming, which a single-file Docker mount does not follow. `scripts/publish_dashboard_snapshots.sh` copies the files the API reads into `runtime_data/dashboard/`, and the `garner-quant-dashboard-snapshots.timer` systemd timer runs it every minute. Docker mounts those folders read-only. Deployments install and enable the timer.

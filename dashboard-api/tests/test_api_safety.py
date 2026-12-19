@@ -42,7 +42,15 @@ def test_static_capability_and_import_audit() -> None:
 
 def test_dashboard_api_mounts_are_explicit_and_read_only() -> None:
     compose = (REPOSITORY_ROOT / "docker-compose.dashboard.yml").read_text(encoding="utf-8")
-    for source in ("portfolio_v2.csv", "holdings_report.csv", "signal_report_v2.csv", "live_runtime_config.json", "risk_config.json"):
+    # Mutable runtime files are published by a copy-and-rename script into
+    # directories mounted read-only, so the API sees each update.
+    assert "./runtime_data/dashboard/snapshots:/data/snapshots:ro" in compose
+    assert "./runtime_data/dashboard/runtime:/data/runtime:ro" in compose
+    publisher = (REPOSITORY_ROOT / "scripts" / "publish_dashboard_snapshots.sh").read_text(encoding="utf-8")
+    for source in ("portfolio_v2.csv", "holdings_report.csv", "signal_report_v2.csv", "trade_ledger_v1.csv", "paper_30_day_tracker.csv"):
+        assert f"publish {source} snapshots" in publisher
+    for source in ("live_runtime_config.json", "risk_config.json"):
         assert f"{source}:ro" in compose
+    assert ".env:" not in compose
     assert "./:/data" not in compose
     assert "baseline_evidence_manifest.json:/data/audit/baseline_evidence_manifest.json:ro" in compose

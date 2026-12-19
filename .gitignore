@@ -15,6 +15,7 @@ __pycache__/
 old_files/
 .streamlit/secrets.toml
 .env
+.env.dashboard-web
 .tmp/
 
 # Runtime-generated files
